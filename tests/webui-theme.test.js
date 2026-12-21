@@ -20,6 +20,8 @@ const getElement = (selector) => {
 	}
 	return elements.get(selector);
 };
+const radios = ['white', 'dark', 'black'].map((value) => ({ value, checked: value === 'dark' }));
+getElement('#themeMode').querySelectorAll = () => radios;
 const saved = new Map([['dohd-theme', 'black']]);
 const context = {
 	Date,
@@ -41,13 +43,14 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root, 'module/webroot/js/app.js'), 'utf8'), context);
 
 assert.equal(context.document.documentElement.dataset.theme, 'black');
-assert.equal(getElement('#themeMode').value, 'black');
+assert.deepEqual(radios.filter((radio) => radio.checked).map((radio) => radio.value), ['black']);
 assert.equal(context.document.documentElement.dataset.materialColors, 'true');
-listeners.get('#themeMode:change')();
+listeners.get('#themeMode:change')({ target: radios[2] });
 assert.equal(context.document.documentElement.dataset.theme, 'black');
 
-getElement('#themeMode').value = 'white';
-listeners.get('#themeMode:change')();
+radios[2].checked = false;
+radios[0].checked = true;
+listeners.get('#themeMode:change')({ target: radios[0] });
 assert.equal(context.document.documentElement.dataset.theme, 'white');
 assert.equal(saved.get('dohd-theme'), 'white');
 
@@ -56,21 +59,26 @@ listeners.get('#materialColors:change')();
 assert.equal(context.document.documentElement.dataset.materialColors, 'false');
 assert.equal(saved.get('dohd-material-colors'), 'false');
 
-getElement('#themeMode').value = 'invalid';
-listeners.get('#themeMode:change')();
+listeners.get('#themeMode:change')({ target: { value: 'invalid' } });
 assert.equal(context.document.documentElement.dataset.theme, 'dark');
 assert.equal(saved.get('dohd-theme'), 'dark');
+assert.deepEqual(radios.filter((radio) => radio.checked).map((radio) => radio.value), ['dark']);
 
 const html = fs.readFileSync(path.join(root, 'module/webroot/index.html'), 'utf8');
-assert.match(html, /class="card palette-card"/);
+assert.match(html, /<h2>Appearance<\/h2>[\s\S]*?<fieldset[^>]*id="themeMode">/);
+for (const { value } of radios) {
+	assert.ok(html.includes(`type="radio" name="themeMode" value="${value}"`));
+}
 assert.match(html, /id="materialColors"/);
 assert.doesNotMatch(html, /KernelSU module|brand-mark/);
 assert.ok(html.indexOf('id="themeMode"') > html.indexOf('id="timeout"'));
 const css = fs.readFileSync(path.join(root, 'module/webroot/styles.css'), 'utf8');
-assert.match(css, /:root\[data-theme="black"\][\s\S]*?--md-sys-color-surface: #000000/);
-assert.match(css, /--md-sys-color-surface-container: #0a1119/);
+const blackTheme = css.match(/:root\[data-theme="black"\]\{([^}]*)\}/)?.[1];
+assert.ok(blackTheme);
+assert.match(blackTheme, /--surface-c:\s*#000000;/);
+assert.match(blackTheme, /--container-c:\s*#0d1117;/);
 assert.match(css, /@import url\("https:\/\/mui\.kernelsu\.org\/internal\/colors\.css"\)/);
-assert.match(css, /--md-sys-color-primary: var\(--primary,/);
-assert.match(css, /--md-sys-color-on-surface: var\(--onSurface,/);
-assert.match(css, /--md-sys-color-surface: var\(--background,/);
-assert.match(css, /--md-sys-color-surface-container: var\(--surfaceContainer,/);
+assert.match(css, /--primary-c:\s*var\(--primary,/);
+assert.match(css, /--on-surface-c:\s*var\(--onSurface,/);
+assert.match(css, /--surface-c:\s*var\(--background,/);
+assert.match(css, /--container-c:\s*var\(--surfaceContainer,/);

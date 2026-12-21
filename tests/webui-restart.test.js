@@ -16,6 +16,7 @@ function createElement(selector) {
 		disabled: false,
 		value: createInitialValues()[selector] || 'off',
 		classList: { toggle() {} },
+		querySelectorAll: () => [],
 		addEventListener(event, callback) { listeners.set(`${selector}:${event}`, callback); },
 		replaceChildren() {}, append() {},
 	};
