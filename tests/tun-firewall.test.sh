@@ -10,10 +10,13 @@ cp "$ROOT/module/scripts/state.sh" "$TMP/module/scripts/state.sh"
 cat > "$TMP/bin/tool" <<'SCRIPT'
 #!/bin/sh
 printf '%s %s\n' "${0##*/}" "$*" >> "$TEST_LOG"
-mode=${STUB_MODE:-success}
-case "$mode:$*" in
-	rollback:*'-D OUTPUT'*|rollback:*' rule del '*|rollback:*' route del '*) exit 1 ;;
-	fail-tcp:*'-t mangle -A DOHD_TUN -p tcp'*) exit 1 ;;
+case "${0##*/}:$*" in
+	ip:'-4 rule show'|ip:'-6 rule show')
+		if grep -Fq -- "ip $1 rule add " "$TEST_LOG"; then printf '%s\n' 'lookup 19053'; fi
+		;;
+	ip6tables:*'-t mangle -A DOHD_TUN -p tcp'*)
+		[ "${STUB_MODE:-success}" != fail-tcp ] || exit 1
+		;;
 esac
 exit 0
 SCRIPT
