@@ -56,18 +56,10 @@ jobs:
             linker: aarch64-linux-android24-clang
             cc: aarch64-linux-android24-clang
             ar: llvm-ar
-            sing_sha: fb3a6c5197f4044f82c8fd75e01ce14c28b6abdd4c3df84bb987d41a962a320f
-            linker: aarch64-linux-android24-clang
-            cc: aarch64-linux-android24-clang
-            ar: llvm-ar
             cargo_target: AARCH64_LINUX_ANDROID
           - abi: armeabi-v7a
             target: armv7-linux-androideabi
             sing_arch: arm
-            sing_sha: a89f48c4f2691bf37476308212175ba7b7315db5ca03c0bf9b20d15f26bc70e9
-            linker: armv7a-linux-androideabi24-clang
-            cc: armv7a-linux-androideabi24-clang
-            ar: llvm-ar
             sing_sha: a89f48c4f2691bf37476308212175ba7b7315db5ca03c0bf9b20d15f26bc70e9
             linker: armv7a-linux-androideabi24-clang
             cc: armv7a-linux-androideabi24-clang
@@ -80,18 +72,10 @@ jobs:
             linker: x86_64-linux-android24-clang
             cc: x86_64-linux-android24-clang
             ar: llvm-ar
-            sing_sha: e72a8eead1ace9ce84a4ed07dfbf364e87562b736463fc00967b845cf9b3b8ac
-            linker: x86_64-linux-android24-clang
-            cc: x86_64-linux-android24-clang
-            ar: llvm-ar
             cargo_target: X86_64_LINUX_ANDROID
           - abi: x86
             target: i686-linux-android
             sing_arch: '386'
-            sing_sha: 6b715f5ee3d1ad1738da99e7c207db807a06560f623a2a44105dd3c34339fd93
-            linker: i686-linux-android24-clang
-            cc: i686-linux-android24-clang
-            ar: llvm-ar
             sing_sha: 6b715f5ee3d1ad1738da99e7c207db807a06560f623a2a44105dd3c34339fd93
             linker: i686-linux-android24-clang
             cc: i686-linux-android24-clang
@@ -114,10 +98,6 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager "ndk;${ANDROID_NDK_VERSION}"
-      - run: |
-          NDK_VERSION=26.3.11579264
-          echo "NDK_VERSION=$NDK_VERSION" >> "$GITHUB_ENV"
-          sdkmanager "ndk;$NDK_VERSION"
       - name: Build Android module
         env:
           TARGET: ${{ matrix.target }}
@@ -128,12 +108,12 @@ jobs:
         run: |
           . scripts/package-common.sh
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          export CARGO_TARGET_${{ matrix.cargo_target }}_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$LINKER"
+          toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_${{ matrix.cargo_target }}_LINKER="$toolchain/$LINKER"
           target_env="${TARGET//-/_}"
-          export "CC_${target_env}=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$CC_NAME"
-          export "CXX_${target_env}=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$CC_NAME++"
-          export "AR_${target_env}=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$AR_NAME"
+          export "CC_${target_env}=$toolchain/$CC_NAME"
+          export "CXX_${target_env}=$toolchain/$CC_NAME++"
+          export "AR_${target_env}=$toolchain/$AR_NAME"
           cargo build --manifest-path daemon/Cargo.toml --release --target "$TARGET"
           curl -fsSL --retry 3 -o sing-box.tar.gz "https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-android-${{ matrix.sing_arch }}.tar.gz"
           echo '${{ matrix.sing_sha }}  sing-box.tar.gz' | sha256sum -c -
@@ -144,7 +124,6 @@ jobs:
           stage_module "$PWD" "${{ matrix.abi }}" "$OUT" sing-box-dist/sing-box
           (cd "$OUT" && zip -qr "$GITHUB_WORKSPACE/dohd-${{ matrix.abi }}.zip" .)
           sha256sum "dohd-${{ matrix.abi }}.zip" > "dohd-${{ matrix.abi }}.zip.sha256"
-
       - uses: actions/upload-artifact@v4
         with:
           name: dohd-module-${{ matrix.abi }}
@@ -169,7 +148,6 @@ jobs:
       - name: Verify module contents
         run: |
           set -euxo pipefail
-          . scripts/package-common.sh
           archive="dohd-${{ matrix.abi }}.zip"
           sha256sum -c "$archive.sha256"
           unzip -Z1 "$archive" > archive-files.txt
@@ -179,13 +157,12 @@ jobs:
           done <<EOF
           $expected_files
           EOF
-          while IFS= read -r abi; do
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
             [ "$abi" = "${{ matrix.abi }}" ] && continue
             if grep -Fxq "system/bin/$abi/dohd" archive-files.txt || grep -Fxq "system/bin/$abi/sing-box" archive-files.txt; then
               echo "unexpected binary for ABI: $abi" >&2
               exit 1
             fi
-          done <<EOF
-          $ABI_LIST
-          EOF
+          done
+      - name: Run archive verification script
         run: sh scripts/verify-module-archive.sh "dohd-${{ matrix.abi }}.zip" "${{ matrix.abi }}"
