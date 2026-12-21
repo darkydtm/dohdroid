@@ -2,6 +2,16 @@
   const MIN_TIMEOUT_MS = 100;
   const MAX_TIMEOUT_MS = 60000;
   const DEFAULT_COOLDOWN_SECONDS = 30;
+  // Fieldset with radios behaves like a select: it gets a .value
+  for (const group of document.querySelectorAll("fieldset[id]")) {
+    Object.defineProperty(group, "value", {
+      get: () => group.querySelector("input:checked")?.value,
+      set: (value) => {
+        for (const input of group.querySelectorAll("input"))
+          input.checked = input.value === value;
+      },
+    });
+  }
   const formElements = {
     url: document.querySelector("#resolverUrl"),
     timeout: document.querySelector("#timeout"),
@@ -121,8 +131,8 @@
 
   function showNoResolvers() {
     formElements.url.value = "";
-    formElements.tunMode.value = "off";
-    formElements.killswitchMode.value = "off";
+    formElements.tunMode.checked = false;
+    formElements.killswitchMode.checked = false;
     formElements.tunMode.disabled = true;
     formElements.killswitchMode.disabled = true;
     statusElements.daemonStatusText.textContent =
@@ -163,8 +173,8 @@
 
   async function renderData(data) {
     showDaemonStatus(data.daemon);
-    formElements.tunMode.value = data.tun ? "on" : "off";
-    formElements.killswitchMode.value = data.killswitch ? "on" : "off";
+    formElements.tunMode.checked = Boolean(data.tun);
+    formElements.killswitchMode.checked = Boolean(data.killswitch);
     await updateMetrics(data.daemon);
     updateResolverSelection(data.config);
     renderHistory(data.config);
@@ -228,10 +238,10 @@
   }
 
   async function syncModes() {
-    await setModeIfDifferent("tun", formElements.tunMode.value === "on");
+    await setModeIfDifferent("tun", formElements.tunMode.checked);
     await setModeIfDifferent(
       "killswitch",
-      formElements.killswitchMode.value === "on",
+      formElements.killswitchMode.checked,
     );
   }
 
