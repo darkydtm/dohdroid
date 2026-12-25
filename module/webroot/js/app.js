@@ -5,7 +5,17 @@
     line.textContent = `${new Date().toLocaleTimeString("en-GB")} ${message}`;
     log.append(line);
     log.scrollTop = log.scrollHeight;
+    notify(message);
   };
+  const snackbar = document.querySelector("#snackbar");
+  let snackbarTimer;
+  function notify(message) {
+    snackbar.textContent = message;
+    snackbar.classList.toggle("error", message.startsWith("error:"));
+    snackbar.classList.add("show");
+    clearTimeout(snackbarTimer);
+    snackbarTimer = setTimeout(() => snackbar.classList.remove("show"), 4000);
+  }
   const showError = (message) => addLog(`error: ${message}`);
   const { formElements, statusElements, load, save, validate } =
     window.dohdState;
@@ -17,9 +27,7 @@
   function applyTheme(theme, persist = true) {
     const selected = themes.has(theme) ? theme : "dark";
     document.documentElement.dataset.theme = selected;
-		for (const radio of themeMode.querySelectorAll('input[type="radio"]')) {
-			radio.checked = radio.value === selected;
-		}
+    themeMode.value = selected;
     if (persist) {
       try {
         localStorage.setItem("dohd-theme", selected);
@@ -44,7 +52,7 @@
   }
 
   function bindThemeEvents() {
-		themeMode.addEventListener("change", (event) => applyTheme(event.target.value));
+    themeMode.addEventListener("change", () => applyTheme(themeMode.value));
     materialColors.addEventListener("change", () => {
       const enabled = materialColors.checked;
       document.documentElement.dataset.materialColors = String(enabled);

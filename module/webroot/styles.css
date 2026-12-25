@@ -24,6 +24,7 @@ h2{font-size:16px;font-weight:600;color:var(--primary-c);margin:28px 16px 10px}
 .metrics dt{font-size:14px}
 .metrics dd{margin:0;font-size:45px;line-height:52px;font-weight:400;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pair{gap:3px}
+.pair button.tonal{background:var(--primary-c);color:var(--on-primary-c)}
 button{font:600 15px Roboto,system-ui,sans-serif;min-height:56px;padding:0 20px;border:0;border-radius:28px;background:var(--primary-c);color:var(--on-primary-c);transition:border-radius .3s var(--spring),transform .3s var(--spring)}
 button:active{border-radius:12px;transform:scale(.97)}
 button:disabled{opacity:.38}
@@ -58,6 +59,9 @@ input.invalid{border:2px solid var(--error-c)}
 .group input:checked+span{border-radius:24px;background:var(--primary-c);color:var(--on-primary-c)}
 .log{max-height:120px;overflow:auto;margin:24px 16px 0;font-size:12px;line-height:1.8;color:var(--on-variant-c);overflow-wrap:anywhere}
 footer{margin:8px 16px;font-size:12px;color:var(--outline-c)}
+.snackbar{position:fixed;left:16px;right:16px;bottom:calc(92px + var(--window-inset-bottom,env(safe-area-inset-bottom,0px)));max-width:568px;margin:auto;padding:14px 16px;border-radius:12px;background:var(--on-surface-c);color:var(--surface-c);font-size:14px;opacity:0;translate:0 16px;pointer-events:none;transition:opacity .2s,translate .35s var(--spring);z-index:2}
+.snackbar.show{opacity:1;translate:0}
+.snackbar.error{background:var(--error-container-c);color:var(--on-error-container-c)}
 .savebar{position:sticky;bottom:0;padding:12px 0 calc(12px + var(--window-inset-bottom,env(safe-area-inset-bottom,0px)));background:linear-gradient(transparent,var(--surface-c) 30%)}
 .savebar button{width:100%}
 @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
