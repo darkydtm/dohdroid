@@ -27,7 +27,9 @@
   function applyTheme(theme, persist = true) {
     const selected = themes.has(theme) ? theme : "dark";
     document.documentElement.dataset.theme = selected;
-    themeMode.value = selected;
+		for (const radio of themeMode.querySelectorAll('input[type="radio"]')) {
+			radio.checked = radio.value === selected;
+		}
     if (persist) {
       try {
         localStorage.setItem("dohd-theme", selected);
@@ -52,7 +54,7 @@
   }
 
   function bindThemeEvents() {
-    themeMode.addEventListener("change", () => applyTheme(themeMode.value));
+		themeMode.addEventListener("change", (event) => applyTheme(event.target.value));
     materialColors.addEventListener("change", () => {
       const enabled = materialColors.checked;
       document.documentElement.dataset.materialColors = String(enabled);
