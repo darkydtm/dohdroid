@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: Release title and Git tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "dohd-module-*"
+          path: ${{ runner.temp }}/release-assets
+          merge-multiple: true
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NAME: ${{ inputs.release_name }}
+        run: |
+          tag_ref="refs/tags/$RELEASE_NAME"
+          if ! git check-ref-format "$tag_ref"; then
+            printf '%s\n' 'Release name must be a valid Git tag.' >&2
+            exit 1
+          fi
+          tag_object="$GITHUB_SHA"
+          if git show-ref --verify --quiet "$tag_ref"; then
+            if [[ "$(git rev-parse --verify "$tag_ref^{commit}")" != "$GITHUB_SHA" ]]; then
+              printf '%s\n' 'The tag already points to another commit.' >&2
+              exit 1
+            fi
+            tag_object=$(git rev-parse --verify "$tag_ref")
+          fi
+
+          export PREVIOUS_TAG
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --exclude="$RELEASE_NAME" "$GITHUB_SHA" 2>/dev/null || true)
+          range="$GITHUB_SHA"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            range="refs/tags/$PREVIOUS_TAG..$GITHUB_SHA"
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          git log --format='%H%x09%s' "$range" -- | python3 /dev/fd/3 3<<'PY' > "$notes"
+          import os
+          import sys
+          from urllib.parse import quote
+
+          base = os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"]
+          previous = os.environ["PREVIOUS_TAG"]
+          if previous:
+            old = quote(previous, safe="")
+            new = quote(os.environ["RELEASE_NAME"], safe="")
+            print(f"**Full Changelog**: <{base}/compare/{old}..{new}>\n")
+
+          print("If you're not sure what to download, choose the arm64 version.\n")
+          print("Changelog:")
+          escapes = str.maketrans({char: "\\" + char for char in "\\[]`*_~<>&!"})
+          for line in sys.stdin:
+            sha, subject = line.rstrip("\n").split("\t", 1)
+            print(f"- [{subject.translate(escapes)}]({base}/commit/{sha})")
+          PY
+
+          shopt -s nullglob
+          assets=("$RUNNER_TEMP"/release-assets/*)
+          if (( ${#assets[@]} == 0 )); then
+            printf '%s\n' 'No dohd-module artifacts found.' >&2
+            exit 1
+          fi
+
+          git push origin "$tag_object:$tag_ref"
+          gh release create --verify-tag --title "$RELEASE_NAME" --notes-file "$notes" -- "$RELEASE_NAME" "${assets[@]}"
