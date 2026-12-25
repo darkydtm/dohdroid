@@ -15,7 +15,7 @@ function createElement(selector) {
 	return {
 		disabled: false,
 		value: createInitialValues()[selector] || 'off',
-		classList: { toggle() {} },
+		classList: { toggle() {}, add() {}, remove() {} },
 		querySelectorAll: () => [],
 		addEventListener(event, callback) { listeners.set(`${selector}:${event}`, callback); },
 		replaceChildren() {}, append() {},
@@ -39,7 +39,14 @@ const document = {
 	querySelectorAll: () => [node('#saveButton'), node('#testButton'), node('#restartButton')],
 	createElement: () => ({ addEventListener() {} }),
 };
-const context = { document, window: { dohdApi: api }, localStorage: { getItem() {}, setItem() {} }, URL, Date, Set };
+const context = {
+	document,
+	window: { dohdApi: api },
+	localStorage: { getItem() {}, setItem() {} },
+	URL, Date, Set,
+	setTimeout: () => 1,
+	clearTimeout() {},
+};
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root, 'module/webroot/js/state.js'), 'utf8'), context);
 (async () => {
@@ -54,6 +61,7 @@ vm.runInContext(fs.readFileSync(path.join(root, 'module/webroot/js/state.js'), '
 	assert.match(node('#daemonStatus').textContent, /loading/i);
 	resolveRestart();
 	await pending;
+	assert.equal(node('#daemonStatus').textContent, 'Stopped');
 	assert.equal(node('#saveButton').disabled, false);
 	assert.equal(node('#testButton').disabled, false);
 	assert.equal(node('#restartButton').disabled, false);
